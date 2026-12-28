@@ -4,7 +4,6 @@
 //! (buffer, persistence, UI streaming), and the macOS Swift bridge.
 
 use {
-    async_trait::async_trait,
     serde::{Deserialize, Serialize},
     time::OffsetDateTime,
 };
@@ -24,7 +23,7 @@ pub struct NetworkAuditEntry {
     /// When the request started.
     #[serde(with = "time::serde::rfc3339")]
     pub timestamp: OffsetDateTime,
-    /// Peer session identifier (typically peer socket address).
+    /// The session the request came from, else the peer socket address.
     pub session: String,
     /// Target domain name.
     pub domain: String,
@@ -120,20 +119,6 @@ impl std::fmt::Display for FilterOutcome {
 
 // ── Domain filtering ────────────────────────────────────────────────────────
 
-/// Action returned by the domain filter.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FilterAction {
-    Allow,
-    Deny,
-    NeedsApproval,
-}
-
-/// Trait for checking whether a domain should be allowed through the proxy.
-#[async_trait]
-pub trait DomainFilter: Send + Sync {
-    async fn check(&self, session: &str, domain: &str) -> FilterAction;
-}
-
 /// A pattern for matching domain names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DomainPattern {
@@ -169,14 +154,6 @@ impl DomainPattern {
             },
         }
     }
-}
-
-/// Outcome of a domain approval request.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DomainDecision {
-    Approved,
-    Denied,
-    Timeout,
 }
 
 // ── Tests ───────────────────────────────────────────────────────────────────

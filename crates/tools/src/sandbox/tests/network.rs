@@ -83,8 +83,39 @@ fn docker_proxy_env_uses_the_bound_proxy_port() {
         proxy_port: 54321,
         ..Default::default()
     };
-    let args = DockerSandbox::new(config).proxy_exec_env_args();
+    let args = DockerSandbox::new(config).proxy_exec_env_args(&unregistered_box());
     assert!(args.contains(&"HTTPS_PROXY=http://host.docker.internal:54321".to_string()));
+}
+
+fn unregistered_box() -> SandboxId {
+    SandboxId {
+        scope: SandboxScope::Session,
+        key: "network-test-unregistered".into(),
+    }
+}
+
+#[test]
+fn docker_proxy_env_names_the_session_with_its_token() {
+    let config = SandboxConfig {
+        network: NetworkPolicy::Trusted,
+        proxy_port: 54321,
+        ..Default::default()
+    };
+    let router = SandboxRouter::new(config.clone());
+    let id = router.sandbox_id_for("session:network-token-test");
+    let token = antre_network_filter::credentials::registry()
+        .token_for_sandbox(&id.key)
+        .expect("the router registers the session's sandbox");
+    assert_eq!(
+        antre_network_filter::credentials::registry()
+            .session_for_token(&token)
+            .as_deref(),
+        Some("session:network-token-test")
+    );
+    let args = DockerSandbox::new(config).proxy_exec_env_args(&id);
+    assert!(args.contains(&format!(
+        "HTTPS_PROXY=http://antre:{token}@host.docker.internal:54321"
+    )));
 }
 
 #[test]
@@ -105,7 +136,7 @@ fn test_docker_proxy_exec_env_args_trusted() {
         ..Default::default()
     };
     let docker = DockerSandbox::new(config);
-    let args = docker.proxy_exec_env_args();
+    let args = docker.proxy_exec_env_args(&unregistered_box());
     let expected_url = format!(
         "http://host.docker.internal:{}",
         antre_network_filter::DEFAULT_PROXY_PORT
@@ -126,7 +157,7 @@ fn test_docker_proxy_exec_env_args_blocked() {
         ..Default::default()
     };
     let docker = DockerSandbox::new(config);
-    assert!(docker.proxy_exec_env_args().is_empty());
+    assert!(docker.proxy_exec_env_args(&unregistered_box()).is_empty());
 }
 
 #[test]
@@ -136,7 +167,7 @@ fn test_docker_proxy_exec_env_args_bypass() {
         ..Default::default()
     };
     let docker = DockerSandbox::new(config);
-    assert!(docker.proxy_exec_env_args().is_empty());
+    assert!(docker.proxy_exec_env_args(&unregistered_box()).is_empty());
 }
 
 #[test]

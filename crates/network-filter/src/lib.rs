@@ -5,6 +5,7 @@
 //! - `service` — in-memory audit buffer with broadcast and file persistence
 //! - `metrics` — counters/histograms via `antre-metrics`
 
+pub mod credentials;
 pub mod error;
 pub mod types;
 

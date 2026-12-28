@@ -414,11 +414,17 @@ impl DockerSandbox {
         })
     }
 
-    pub(crate) fn proxy_exec_env_args(&self) -> Vec<String> {
+    /// Proxy variables for a command in `id`, with the credentials that tell
+    /// the proxy which session it runs for.
+    pub(crate) fn proxy_exec_env_args(&self, id: &SandboxId) -> Vec<String> {
         if self.config.network != NetworkPolicy::Trusted {
             return Vec::new();
         }
-        let proxy_url = format!("http://host.docker.internal:{}", self.config.proxy_port);
+        let proxy_url = antre_network_filter::credentials::proxy_url(
+            "host.docker.internal",
+            self.config.proxy_port,
+            &id.key,
+        );
         let mut args = Vec::new();
         for key in ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"] {
             args.extend(["-e".to_string(), format!("{key}={proxy_url}")]);
@@ -1085,7 +1091,7 @@ impl Sandbox for DockerSandbox {
 
         // Inject proxy env vars so traffic routes through the trusted-network
         // proxy running on the host.
-        args.extend(self.proxy_exec_env_args());
+        args.extend(self.proxy_exec_env_args(id));
 
         for (k, v) in &opts.env {
             args.extend(["-e".to_string(), format!("{}={}", k, v)]);

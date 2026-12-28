@@ -1030,7 +1030,8 @@ impl SandboxRouter {
         self.agent_overrides.write().await.remove(session_key);
     }
 
-    /// Derive a collision-resistant SandboxId for a given session key.
+    /// Derive a collision-resistant SandboxId for a given session key, and
+    /// give the session proxy credentials for it.
     pub fn sandbox_id_for(&self, session_key: &str) -> SandboxId {
         let scope: &[u8] = match &self.config.scope {
             super::types::SandboxScope::Session => b"session",
@@ -1042,10 +1043,12 @@ impl SandboxRouter {
         hasher.update(scope);
         hasher.update(b"\0");
         hasher.update(session_key.as_bytes());
-        SandboxId {
+        let id = SandboxId {
             scope: self.config.scope.clone(),
             key: format!("v2-{}", hex::encode(hasher.finalize())),
-        }
+        };
+        antre_network_filter::credentials::registry().register_sandbox(&id.key, session_key);
+        id
     }
 
     /// Clean up sandbox resources for a session.
@@ -1081,6 +1084,7 @@ impl SandboxRouter {
         self.network_overrides.write().await.remove(session_key);
         self.clear_prepared_session(session_key).await;
         self.clear_synced_session(session_key).await;
+        antre_network_filter::credentials::registry().forget_session(session_key);
         Ok(())
     }
 

@@ -1093,7 +1093,11 @@ impl Sandbox for AppleContainerSandbox {
         // proxy running on the host.
         if self.config.network == NetworkPolicy::Trusted {
             let gateway = self.detect_host_gateway(&name).await;
-            let proxy_url = format!("http://{}:{}", gateway, self.config.proxy_port);
+            let proxy_url = antre_network_filter::credentials::proxy_url(
+                &gateway,
+                self.config.proxy_port,
+                &id.key,
+            );
             let escaped_proxy = proxy_url.replace('\'', "'\\''");
             for key in ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"] {
                 prefix.push_str(&format!("export {key}='{escaped_proxy}'; "));

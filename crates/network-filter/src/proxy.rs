@@ -20,8 +20,9 @@ use {
 use antre_metrics::{counter, gauge, histogram};
 
 use crate::{
-    ApprovalSource, AuditSender, DomainDecision, FilterAction, FilterOutcome, NetworkAuditEntry,
-    NetworkProtocol, Result, domain_approval::DomainApprovalManager,
+    ApprovalSource, AuditSender, FilterOutcome, NetworkAuditEntry, NetworkProtocol, Result,
+    credentials,
+    domain_approval::{DomainApprovalManager, Verdict},
 };
 
 // Re-export for convenience; canonical definition is in `types.rs`.
@@ -33,9 +34,9 @@ pub use crate::DEFAULT_PROXY_PORT;
 /// - `CONNECT host:port` requests (used by HTTPS clients via `HTTPS_PROXY`)
 /// - Plain HTTP requests forwarded via `HTTP_PROXY`
 ///
-/// For each connection, the domain is checked against the `DomainApprovalManager`.
-/// If the domain needs approval, the proxy holds the connection until a decision
-/// is made (or timeout).
+/// Each request names its session with the token of its proxy credentials
+/// (see [`credentials`]); the `DomainApprovalManager` decides it for that
+/// session, holding the connection while the session is asked.
 pub struct NetworkProxyServer {
     listener_addr: SocketAddr,
     listener: Option<TcpListener>,
@@ -158,9 +159,60 @@ async fn shutdown_signal(rx: &tokio::sync::watch::Receiver<bool>) {
     }
 }
 
+/// The request line and headers a client sent to the proxy.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct ProxyRequest {
+    method: String,
+    target: String,
+    /// Header lines to forward, CRLF included, without the proxy's own.
+    headers: String,
+    /// The token of `Proxy-Authorization`, when there is one.
+    token: Option<String>,
+    has_credentials: bool,
+}
+
+/// Headers meant for the proxy, never forwarded upstream: the token must
+/// not reach the site.
+fn is_proxy_header(name: &str) -> bool {
+    name.eq_ignore_ascii_case("proxy-authorization")
+        || name.eq_ignore_ascii_case("proxy-connection")
+}
+
+async fn read_request<R: tokio::io::AsyncBufRead + Unpin>(reader: &mut R) -> Result<ProxyRequest> {
+    let mut request_line = String::new();
+    reader.read_line(&mut request_line).await?;
+    let mut parts = request_line.split_whitespace();
+    let (Some(method), Some(target)) = (parts.next(), parts.next()) else {
+        return Err(crate::Error::message(format!(
+            "malformed request line: {}",
+            request_line.trim_end()
+        )));
+    };
+    let mut request = ProxyRequest {
+        method: method.to_string(),
+        target: target.to_string(),
+        ..ProxyRequest::default()
+    };
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).await? == 0 || line.trim().is_empty() {
+            break;
+        }
+        let name = line.split_once(':').map_or("", |(name, _)| name.trim());
+        if name.eq_ignore_ascii_case("proxy-authorization") {
+            request.has_credentials = true;
+            request.token = line
+                .split_once(':')
+                .and_then(|(_, value)| credentials::token_from_header(value));
+        }
+        if !is_proxy_header(name) {
+            request.headers.push_str(&line);
+        }
+    }
+    Ok(request)
+}
+
 /// Handle a single client connection.
-///
-/// Reads the first line to determine if it's a CONNECT request or a plain HTTP request.
 #[instrument(skip(stream, filter, audit_tx), fields(peer = %peer))]
 async fn handle_client(
     stream: TcpStream,
@@ -182,38 +234,6 @@ async fn handle_client(
     result
 }
 
-async fn handle_client_inner(
-    stream: TcpStream,
-    peer: SocketAddr,
-    filter: Arc<DomainApprovalManager>,
-    audit_tx: Option<AuditSender>,
-) -> Result<()> {
-    let mut reader = BufReader::new(stream);
-    let mut request_line = String::new();
-    reader.read_line(&mut request_line).await?;
-    let request_line = request_line.trim_end();
-
-    if request_line.is_empty() {
-        return Err(crate::Error::message("empty request"));
-    }
-
-    let parts: Vec<&str> = request_line.split_whitespace().collect();
-    if parts.len() < 2 {
-        return Err(crate::Error::message(format!(
-            "malformed request line: {request_line}"
-        )));
-    }
-
-    let method = parts[0];
-    let target = parts[1];
-
-    if method.eq_ignore_ascii_case("CONNECT") {
-        handle_connect(reader, peer, target, filter, audit_tx).await
-    } else {
-        handle_http_forward(reader, peer, method, target, filter, audit_tx).await
-    }
-}
-
 /// Send an audit entry on a best-effort basis (non-blocking, drop if channel full).
 fn emit_audit(tx: &Option<AuditSender>, entry: NetworkAuditEntry) {
     if let Some(ref sender) = *tx {
@@ -221,190 +241,174 @@ fn emit_audit(tx: &Option<AuditSender>, entry: NetworkAuditEntry) {
     }
 }
 
-/// Handle an HTTP CONNECT tunnel request.
-#[instrument(skip(reader, filter, audit_tx), fields(peer = %peer, target = %target))]
-async fn handle_connect(
-    mut reader: BufReader<TcpStream>,
+/// What one request was, for its audit entry.
+struct Exchange {
+    start: std::time::Instant,
+    session: String,
+    domain: String,
+    port: u16,
+    protocol: NetworkProtocol,
+    method: Option<String>,
+    url: Option<String>,
+}
+
+impl Exchange {
+    fn entry(
+        &self,
+        action: FilterOutcome,
+        approval_source: Option<ApprovalSource>,
+        bytes: (u64, u64),
+        error: Option<String>,
+    ) -> NetworkAuditEntry {
+        NetworkAuditEntry {
+            timestamp: time::OffsetDateTime::now_utc(),
+            session: self.session.clone(),
+            domain: self.domain.clone(),
+            port: self.port,
+            protocol: self.protocol.clone(),
+            action,
+            method: self.method.clone(),
+            url: self.url.clone(),
+            status: None,
+            bytes_sent: bytes.0,
+            bytes_received: bytes.1,
+            duration_ms: self.start.elapsed().as_millis() as u64,
+            error,
+            approval_source,
+        }
+    }
+}
+
+/// The refusal sent for a request that was not allowed.
+fn refusal(verdict: &Verdict, has_credentials: bool) -> &'static str {
+    match verdict {
+        // Clients that only send credentials when challenged retry with them.
+        Verdict::Unattributed if !has_credentials => {
+            "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"antre\"\r\nContent-Length: 0\r\n\r\n"
+        },
+        _ => "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n",
+    }
+}
+
+async fn handle_client_inner(
+    stream: TcpStream,
     peer: SocketAddr,
-    target: &str,
     filter: Arc<DomainApprovalManager>,
     audit_tx: Option<AuditSender>,
 ) -> Result<()> {
     let start = std::time::Instant::now();
-
-    // Parse host:port from CONNECT target.
-    let (domain, port) = parse_host_port(target);
-
-    // Consume remaining request headers.
-    loop {
-        let mut line = String::new();
-        reader.read_line(&mut line).await?;
-        if line.trim().is_empty() {
-            break;
-        }
-    }
-
-    // Use peer address as session identifier for now.
-    let session = peer.to_string();
-    let (action, approval_source) = filter.check_domain_with_source(&session, &domain).await;
-
-    match action {
-        FilterAction::Allow => {
-            #[cfg(feature = "metrics")]
-            counter!("proxy_requests_total", "method" => "CONNECT", "result" => "allowed")
-                .increment(1);
-        },
-        FilterAction::Deny => {
-            #[cfg(feature = "metrics")]
-            counter!("proxy_requests_total", "method" => "CONNECT", "result" => "denied")
-                .increment(1);
-            let resp = "HTTP/1.1 403 Forbidden\r\n\r\n";
-            reader.get_mut().write_all(resp.as_bytes()).await?;
-            emit_audit(&audit_tx, NetworkAuditEntry {
-                timestamp: time::OffsetDateTime::now_utc(),
-                session: session.clone(),
-                domain: domain.clone(),
-                port,
-                protocol: NetworkProtocol::HttpConnect,
-                action: FilterOutcome::Denied,
-                method: None,
-                url: None,
-                status: None,
-                bytes_sent: 0,
-                bytes_received: 0,
-                duration_ms: start.elapsed().as_millis() as u64,
-                error: None,
-                approval_source: None,
-            });
-            return Ok(());
-        },
-        FilterAction::NeedsApproval => {
-            let (id, rx) = filter.create_request(&session, &domain).await;
-            debug!(id = %id, domain = %domain, "waiting for domain approval");
-            let decision = filter.wait_for_decision(rx).await;
-            match decision {
-                DomainDecision::Approved => {
-                    #[cfg(feature = "metrics")]
-                    counter!("proxy_requests_total", "method" => "CONNECT", "result" => "approved")
-                        .increment(1);
-                    // approval_source is overridden: user prompt approved it.
-                },
-                DomainDecision::Denied => {
-                    #[cfg(feature = "metrics")]
-                    counter!("proxy_requests_total", "method" => "CONNECT", "result" => "denied")
-                        .increment(1);
-                    let resp = "HTTP/1.1 403 Forbidden\r\n\r\n";
-                    reader.get_mut().write_all(resp.as_bytes()).await?;
-                    emit_audit(&audit_tx, NetworkAuditEntry {
-                        timestamp: time::OffsetDateTime::now_utc(),
-                        session: session.clone(),
-                        domain: domain.clone(),
-                        port,
-                        protocol: NetworkProtocol::HttpConnect,
-                        action: FilterOutcome::Denied,
-                        method: None,
-                        url: None,
-                        status: None,
-                        bytes_sent: 0,
-                        bytes_received: 0,
-                        duration_ms: start.elapsed().as_millis() as u64,
-                        error: None,
-                        approval_source: None,
-                    });
-                    return Ok(());
-                },
-                DomainDecision::Timeout => {
-                    #[cfg(feature = "metrics")]
-                    counter!("proxy_requests_total", "method" => "CONNECT", "result" => "denied")
-                        .increment(1);
-                    let resp = "HTTP/1.1 403 Forbidden\r\n\r\n";
-                    reader.get_mut().write_all(resp.as_bytes()).await?;
-                    emit_audit(&audit_tx, NetworkAuditEntry {
-                        timestamp: time::OffsetDateTime::now_utc(),
-                        session: session.clone(),
-                        domain: domain.clone(),
-                        port,
-                        protocol: NetworkProtocol::HttpConnect,
-                        action: FilterOutcome::Timeout,
-                        method: None,
-                        url: None,
-                        status: None,
-                        bytes_sent: 0,
-                        bytes_received: 0,
-                        duration_ms: start.elapsed().as_millis() as u64,
-                        error: None,
-                        approval_source: None,
-                    });
-                    return Ok(());
-                },
-            }
-        },
-    }
-
-    // Determine the effective approval source for allowed/approved connections.
-    let effective_source = if action == FilterAction::NeedsApproval {
-        Some(ApprovalSource::UserPrompt)
+    let mut reader = BufReader::new(stream);
+    let request = read_request(&mut reader).await?;
+    let connect = request.method.eq_ignore_ascii_case("CONNECT");
+    let (domain, port) = if connect {
+        parse_host_port(&request.target)
     } else {
-        approval_source
+        (
+            extract_host_from_url(&request.target)?,
+            extract_port_from_url(&request.target),
+        )
+    };
+    let session = request
+        .token
+        .as_deref()
+        .and_then(|token| credentials::registry().session_for_token(token));
+    let method_label = if connect {
+        "CONNECT"
+    } else {
+        "HTTP"
+    };
+    let exchange = Exchange {
+        start,
+        session: session.clone().unwrap_or_else(|| peer.to_string()),
+        domain: domain.clone(),
+        port,
+        protocol: if connect {
+            NetworkProtocol::HttpConnect
+        } else {
+            NetworkProtocol::HttpForward
+        },
+        method: (!connect).then(|| request.method.clone()),
+        url: (!connect).then(|| request.target.clone()),
     };
 
-    // Connect to upstream.
-    let upstream_addr = format!("{domain}:{port}");
-    let upstream = match TcpStream::connect(&upstream_addr).await {
-        Ok(s) => s,
+    let verdict = filter.decide(session.as_deref(), &domain, port).await;
+    let source = match &verdict {
+        Verdict::Allow(source) => source.clone(),
+        refused => {
+            #[cfg(feature = "metrics")]
+            counter!("proxy_requests_total", "method" => method_label, "result" => "denied")
+                .increment(1);
+            debug!(domain = %domain, verdict = ?refused, "proxy request refused");
+            reader
+                .get_mut()
+                .write_all(refusal(refused, request.has_credentials).as_bytes())
+                .await?;
+            let outcome = if *refused == Verdict::Timeout {
+                FilterOutcome::Timeout
+            } else {
+                FilterOutcome::Denied
+            };
+            emit_audit(&audit_tx, exchange.entry(outcome, None, (0, 0), None));
+            return Ok(());
+        },
+    };
+    #[cfg(feature = "metrics")]
+    counter!("proxy_requests_total", "method" => method_label, "result" => "allowed").increment(1);
+    let outcome = if source == ApprovalSource::UserPrompt {
+        FilterOutcome::ApprovedByUser
+    } else {
+        FilterOutcome::Allowed
+    };
+
+    let mut upstream = match TcpStream::connect(format!("{domain}:{port}")).await {
+        Ok(upstream) => upstream,
         Err(e) => {
             #[cfg(feature = "metrics")]
             counter!("proxy_upstream_errors_total", "error" => "connect_failed").increment(1);
             let resp = format!("HTTP/1.1 502 Bad Gateway\r\n\r\n{e}");
             reader.get_mut().write_all(resp.as_bytes()).await?;
-            let action = if action == FilterAction::NeedsApproval {
-                FilterOutcome::ApprovedByUser
-            } else {
-                FilterOutcome::Allowed
-            };
-            emit_audit(&audit_tx, NetworkAuditEntry {
-                timestamp: time::OffsetDateTime::now_utc(),
-                session: session.clone(),
-                domain: domain.clone(),
-                port,
-                protocol: NetworkProtocol::HttpConnect,
-                action,
-                method: None,
-                url: None,
-                status: None,
-                bytes_sent: 0,
-                bytes_received: 0,
-                duration_ms: start.elapsed().as_millis() as u64,
-                error: Some(e.to_string()),
-                approval_source: effective_source.clone(),
-            });
+            emit_audit(
+                &audit_tx,
+                exchange.entry(outcome, Some(source), (0, 0), Some(e.to_string())),
+            );
             return Ok(());
         },
     };
 
-    // Send 200 Connection Established.
-    let resp = "HTTP/1.1 200 Connection Established\r\n\r\n";
-    reader.get_mut().write_all(resp.as_bytes()).await?;
+    if connect {
+        reader
+            .get_mut()
+            .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+            .await?;
+    } else {
+        let path = url_to_path(&request.target);
+        let head = format!(
+            "{} {path} HTTP/1.1\r\n{}\r\n",
+            request.method, request.headers
+        );
+        upstream.write_all(head.as_bytes()).await?;
+    }
 
-    // Bidirectional copy.
+    // Bytes the reader buffered past the headers belong to the body.
+    let buffered = reader.buffer().to_vec();
+    if !buffered.is_empty() {
+        upstream.write_all(&buffered).await?;
+    }
     let mut client_stream = reader.into_inner();
     let (mut client_read, mut client_write) = client_stream.split();
     let (mut upstream_read, mut upstream_write) = upstream.into_split();
-
-    let c2u = tokio::io::copy(&mut client_read, &mut upstream_write);
-    let u2c = tokio::io::copy(&mut upstream_read, &mut client_write);
-
-    let (c2u_result, u2c_result) = tokio::join!(c2u, u2c);
-
-    let (bytes_sent, c2u_err) = match c2u_result {
+    let (c2u, u2c) = tokio::join!(
+        tokio::io::copy(&mut client_read, &mut upstream_write),
+        tokio::io::copy(&mut upstream_read, &mut client_write)
+    );
+    let (bytes_sent, c2u_err) = match c2u {
+        Ok(n) => (n + buffered.len() as u64, None),
+        Err(e) => (0, Some(e.to_string())),
+    };
+    let (bytes_received, u2c_err) = match u2c {
         Ok(n) => (n, None),
         Err(e) => (0, Some(e.to_string())),
     };
-    let (bytes_received, u2c_err) = match u2c_result {
-        Ok(n) => (n, None),
-        Err(e) => (0, Some(e.to_string())),
-    };
-    let error = c2u_err.or(u2c_err);
 
     #[cfg(feature = "metrics")]
     {
@@ -415,253 +419,15 @@ async fn handle_connect(
         histogram!("proxy_tunnel_duration_seconds").record(start.elapsed().as_secs_f64());
     }
 
-    let audit_action = if action == FilterAction::NeedsApproval {
-        FilterOutcome::ApprovedByUser
-    } else {
-        FilterOutcome::Allowed
-    };
-    emit_audit(&audit_tx, NetworkAuditEntry {
-        timestamp: time::OffsetDateTime::now_utc(),
-        session,
-        domain,
-        port,
-        protocol: NetworkProtocol::HttpConnect,
-        action: audit_action,
-        method: None,
-        url: None,
-        status: None,
-        bytes_sent,
-        bytes_received,
-        duration_ms: start.elapsed().as_millis() as u64,
-        error,
-        approval_source: effective_source,
-    });
-
-    Ok(())
-}
-
-/// Handle a plain HTTP forward request (non-CONNECT).
-///
-/// Used when `HTTP_PROXY` is set and the client sends a full URL request.
-#[instrument(skip(reader, filter, audit_tx), fields(peer = %peer, method = %method, target = %target))]
-async fn handle_http_forward(
-    mut reader: BufReader<TcpStream>,
-    peer: SocketAddr,
-    method: &str,
-    target: &str,
-    filter: Arc<DomainApprovalManager>,
-    audit_tx: Option<AuditSender>,
-) -> Result<()> {
-    let start = std::time::Instant::now();
-
-    // Extract host from the URL.
-    let domain = extract_host_from_url(target)?;
-    let port = extract_port_from_url(target);
-
-    let session = peer.to_string();
-    let (action, approval_source) = filter.check_domain_with_source(&session, &domain).await;
-
-    match action {
-        FilterAction::Allow => {
-            #[cfg(feature = "metrics")]
-            counter!("proxy_requests_total", "method" => "HTTP", "result" => "allowed")
-                .increment(1);
-        },
-        FilterAction::Deny => {
-            #[cfg(feature = "metrics")]
-            counter!("proxy_requests_total", "method" => "HTTP", "result" => "denied").increment(1);
-            let resp = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n";
-            reader.get_mut().write_all(resp.as_bytes()).await?;
-            emit_audit(&audit_tx, NetworkAuditEntry {
-                timestamp: time::OffsetDateTime::now_utc(),
-                session: session.clone(),
-                domain: domain.clone(),
-                port,
-                protocol: NetworkProtocol::HttpForward,
-                action: FilterOutcome::Denied,
-                method: Some(method.to_string()),
-                url: Some(target.to_string()),
-                status: None,
-                bytes_sent: 0,
-                bytes_received: 0,
-                duration_ms: start.elapsed().as_millis() as u64,
-                error: None,
-                approval_source: None,
-            });
-            return Ok(());
-        },
-        FilterAction::NeedsApproval => {
-            let (id, rx) = filter.create_request(&session, &domain).await;
-            debug!(id = %id, domain = %domain, "waiting for domain approval (HTTP)");
-            let decision = filter.wait_for_decision(rx).await;
-            match decision {
-                DomainDecision::Approved => {
-                    #[cfg(feature = "metrics")]
-                    counter!("proxy_requests_total", "method" => "HTTP", "result" => "approved")
-                        .increment(1);
-                },
-                DomainDecision::Denied => {
-                    #[cfg(feature = "metrics")]
-                    counter!("proxy_requests_total", "method" => "HTTP", "result" => "denied")
-                        .increment(1);
-                    let resp = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n";
-                    reader.get_mut().write_all(resp.as_bytes()).await?;
-                    emit_audit(&audit_tx, NetworkAuditEntry {
-                        timestamp: time::OffsetDateTime::now_utc(),
-                        session: session.clone(),
-                        domain: domain.clone(),
-                        port,
-                        protocol: NetworkProtocol::HttpForward,
-                        action: FilterOutcome::Denied,
-                        method: Some(method.to_string()),
-                        url: Some(target.to_string()),
-                        status: None,
-                        bytes_sent: 0,
-                        bytes_received: 0,
-                        duration_ms: start.elapsed().as_millis() as u64,
-                        error: None,
-                        approval_source: None,
-                    });
-                    return Ok(());
-                },
-                DomainDecision::Timeout => {
-                    #[cfg(feature = "metrics")]
-                    counter!("proxy_requests_total", "method" => "HTTP", "result" => "denied")
-                        .increment(1);
-                    let resp = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n";
-                    reader.get_mut().write_all(resp.as_bytes()).await?;
-                    emit_audit(&audit_tx, NetworkAuditEntry {
-                        timestamp: time::OffsetDateTime::now_utc(),
-                        session: session.clone(),
-                        domain: domain.clone(),
-                        port,
-                        protocol: NetworkProtocol::HttpForward,
-                        action: FilterOutcome::Timeout,
-                        method: Some(method.to_string()),
-                        url: Some(target.to_string()),
-                        status: None,
-                        bytes_sent: 0,
-                        bytes_received: 0,
-                        duration_ms: start.elapsed().as_millis() as u64,
-                        error: None,
-                        approval_source: None,
-                    });
-                    return Ok(());
-                },
-            }
-        },
-    }
-
-    // Determine the effective approval source for allowed/approved connections.
-    let effective_source = if action == FilterAction::NeedsApproval {
-        Some(ApprovalSource::UserPrompt)
-    } else {
-        approval_source
-    };
-
-    // Read remaining headers.
-    let mut headers = String::new();
-    loop {
-        let mut line = String::new();
-        reader.read_line(&mut line).await?;
-        if line.trim().is_empty() {
-            break;
-        }
-        headers.push_str(&line);
-    }
-
-    // Connect to upstream and forward the request.
-    let upstream_addr = format!("{domain}:{port}");
-    let mut upstream = match TcpStream::connect(&upstream_addr).await {
-        Ok(s) => s,
-        Err(e) => {
-            #[cfg(feature = "metrics")]
-            counter!("proxy_upstream_errors_total", "error" => "connect_failed").increment(1);
-            let resp = format!("HTTP/1.1 502 Bad Gateway\r\n\r\n{e}");
-            reader.get_mut().write_all(resp.as_bytes()).await?;
-            let audit_action = if action == FilterAction::NeedsApproval {
-                FilterOutcome::ApprovedByUser
-            } else {
-                FilterOutcome::Allowed
-            };
-            emit_audit(&audit_tx, NetworkAuditEntry {
-                timestamp: time::OffsetDateTime::now_utc(),
-                session: session.clone(),
-                domain: domain.clone(),
-                port,
-                protocol: NetworkProtocol::HttpForward,
-                action: audit_action,
-                method: Some(method.to_string()),
-                url: Some(target.to_string()),
-                status: None,
-                bytes_sent: 0,
-                bytes_received: 0,
-                duration_ms: start.elapsed().as_millis() as u64,
-                error: Some(e.to_string()),
-                approval_source: effective_source.clone(),
-            });
-            return Ok(());
-        },
-    };
-
-    // Convert absolute URL to relative path for upstream.
-    let path = url_to_path(target);
-    let request_line = format!("{method} {path} HTTP/1.1\r\n");
-    upstream.write_all(request_line.as_bytes()).await?;
-    upstream.write_all(headers.as_bytes()).await?;
-    upstream.write_all(b"\r\n").await?;
-
-    // Bidirectional copy for the rest.
-    let mut client_stream = reader.into_inner();
-    let (mut client_read, mut client_write) = client_stream.split();
-    let (mut upstream_read, mut upstream_write) = upstream.into_split();
-
-    let c2u = tokio::io::copy(&mut client_read, &mut upstream_write);
-    let u2c = tokio::io::copy(&mut upstream_read, &mut client_write);
-
-    let (c2u_result, u2c_result) = tokio::join!(c2u, u2c);
-
-    let (bytes_sent, c2u_err) = match c2u_result {
-        Ok(n) => (n, None),
-        Err(e) => (0, Some(e.to_string())),
-    };
-    let (bytes_received, u2c_err) = match u2c_result {
-        Ok(n) => (n, None),
-        Err(e) => (0, Some(e.to_string())),
-    };
-    let error = c2u_err.or(u2c_err);
-
-    #[cfg(feature = "metrics")]
-    {
-        counter!("proxy_bytes_transferred_total", "direction" => "client_to_upstream")
-            .increment(bytes_sent);
-        counter!("proxy_bytes_transferred_total", "direction" => "upstream_to_client")
-            .increment(bytes_received);
-        histogram!("proxy_request_duration_seconds").record(start.elapsed().as_secs_f64());
-    }
-
-    let audit_action = if action == FilterAction::NeedsApproval {
-        FilterOutcome::ApprovedByUser
-    } else {
-        FilterOutcome::Allowed
-    };
-    emit_audit(&audit_tx, NetworkAuditEntry {
-        timestamp: time::OffsetDateTime::now_utc(),
-        session,
-        domain,
-        port,
-        protocol: NetworkProtocol::HttpForward,
-        action: audit_action,
-        method: Some(method.to_string()),
-        url: Some(target.to_string()),
-        status: None,
-        bytes_sent,
-        bytes_received,
-        duration_ms: start.elapsed().as_millis() as u64,
-        error,
-        approval_source: effective_source,
-    });
-
+    emit_audit(
+        &audit_tx,
+        exchange.entry(
+            outcome,
+            Some(source),
+            (bytes_sent, bytes_received),
+            c2u_err.or(u2c_err),
+        ),
+    );
     Ok(())
 }
 
@@ -773,6 +539,157 @@ mod tests {
         assert!(TcpStream::connect(addr).await.is_ok());
         stop.send(true).unwrap();
         task.await.unwrap().unwrap();
+    }
+
+    /// Allows every site once, counting who asked.
+    struct AllowOnce(std::sync::Mutex<Vec<String>>);
+
+    #[async_trait::async_trait]
+    impl crate::domain_approval::SitePrompter for AllowOnce {
+        async fn decide(
+            &self,
+            session: &str,
+            _domain: &str,
+            _port: u16,
+        ) -> crate::domain_approval::SiteAnswer {
+            self.0.lock().unwrap().push(session.to_string());
+            crate::domain_approval::SiteAnswer::Once
+        }
+    }
+
+    /// A proxy whose list holds only `github.com`, so `127.0.0.1` must be
+    /// decided per session.
+    async fn running_proxy() -> (SocketAddr, Arc<AllowOnce>, tokio::sync::watch::Sender<bool>) {
+        let manager = Arc::new(DomainApprovalManager::new(
+            &["github.com".into()],
+            std::time::Duration::from_secs(5),
+        ));
+        let prompter = Arc::new(AllowOnce(std::sync::Mutex::new(Vec::new())));
+        manager.set_prompter(prompter.clone());
+        let proxy = NetworkProxyServer::bind(([127, 0, 0, 1], 0).into(), manager, None)
+            .await
+            .unwrap();
+        let addr = proxy.addr();
+        let (stop, stopped) = tokio::sync::watch::channel(false);
+        tokio::spawn(proxy.run(stopped));
+        (addr, prompter, stop)
+    }
+
+    /// An upstream that answers one request with the headers it received.
+    async fn echo_upstream() -> SocketAddr {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut reader = BufReader::new(stream);
+            let mut head = String::new();
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).await.unwrap() == 0 || line.trim().is_empty() {
+                    break;
+                }
+                head.push_str(&line);
+            }
+            let body = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{head}",
+                head.len()
+            );
+            reader.get_mut().write_all(body.as_bytes()).await.unwrap();
+        });
+        addr
+    }
+
+    async fn send(proxy: SocketAddr, request: String) -> String {
+        use tokio::io::AsyncReadExt as _;
+        let mut stream = TcpStream::connect(proxy).await.unwrap();
+        stream.write_all(request.as_bytes()).await.unwrap();
+        // Like a client done sending: the proxy relays until both sides end.
+        stream.shutdown().await.unwrap();
+        let mut response = String::new();
+        let mut buf = [0_u8; 4096];
+        loop {
+            let read = stream.read(&mut buf).await.unwrap_or(0);
+            if read == 0 {
+                break;
+            }
+            response.push_str(&String::from_utf8_lossy(&buf[..read]));
+            if response.starts_with("HTTP/1.1 200 Connection") {
+                break;
+            }
+        }
+        response
+    }
+
+    fn basic(token: &str) -> String {
+        use base64::Engine as _;
+        let encoded = base64::engine::general_purpose::STANDARD.encode(format!("antre:{token}"));
+        format!("Proxy-Authorization: Basic {encoded}\r\n")
+    }
+
+    #[tokio::test]
+    async fn a_request_without_credentials_is_challenged_and_never_asked() {
+        let (proxy, prompter, _stop) = running_proxy().await;
+        let response = send(proxy, "CONNECT 127.0.0.1:9 HTTP/1.1\r\n\r\n".into()).await;
+        assert!(response.starts_with("HTTP/1.1 407"), "{response}");
+        assert!(response.contains("Proxy-Authenticate: Basic"));
+        assert!(prompter.0.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_unknown_token_is_refused_and_never_asked() {
+        let (proxy, prompter, _stop) = running_proxy().await;
+        let request = format!("CONNECT 127.0.0.1:9 HTTP/1.1\r\n{}\r\n", basic("guessed"));
+        let response = send(proxy, request).await;
+        assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+        assert!(prompter.0.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_session_token_puts_the_site_to_that_session() {
+        let (proxy, prompter, _stop) = running_proxy().await;
+        let upstream = echo_upstream().await;
+        credentials::registry().register_sandbox("proxy-test-box", "proxy-test-session");
+        let token = credentials::registry()
+            .token_for_sandbox("proxy-test-box")
+            .unwrap();
+        let request = format!("CONNECT {upstream} HTTP/1.1\r\n{}\r\n", basic(&token));
+        let response = send(proxy, request).await;
+        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+        assert_eq!(*prompter.0.lock().unwrap(), vec![
+            "proxy-test-session".to_string()
+        ]);
+    }
+
+    #[tokio::test]
+    async fn the_token_is_not_forwarded_to_the_site() {
+        let (proxy, _prompter, _stop) = running_proxy().await;
+        let upstream = echo_upstream().await;
+        credentials::registry().register_sandbox("proxy-forward-box", "proxy-forward-session");
+        let token = credentials::registry()
+            .token_for_sandbox("proxy-forward-box")
+            .unwrap();
+        let request = format!(
+            "GET http://{upstream}/path HTTP/1.1\r\nHost: {upstream}\r\n{}Proxy-Connection: keep-alive\r\nAccept: */*\r\n\r\n",
+            basic(&token)
+        );
+        let response = send(proxy, request).await;
+        assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+        assert!(response.contains("GET /path HTTP/1.1"), "{response}");
+        assert!(response.contains("Accept: */*"), "{response}");
+        assert!(!response.contains(&token), "{response}");
+        assert!(!response.to_lowercase().contains("proxy-"), "{response}");
+    }
+
+    #[tokio::test]
+    async fn reads_the_request_and_keeps_proxy_headers_back() {
+        let raw = "GET http://a.test/ HTTP/1.1\r\nHost: a.test\r\nProxy-Authorization: Basic YW50cmU6dG9r\r\n\r\nbody";
+        let mut reader = BufReader::new(raw.as_bytes());
+        let request = read_request(&mut reader).await.unwrap();
+        assert_eq!(request.method, "GET");
+        assert_eq!(request.target, "http://a.test/");
+        assert_eq!(request.headers, "Host: a.test\r\n");
+        assert_eq!(request.token.as_deref(), Some("tok"));
+        assert!(request.has_credentials);
     }
 
     #[test]
