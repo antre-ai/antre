@@ -32,6 +32,25 @@ function answer(requestId: string, choice: ApprovalChoice): void {
 	void keepFocusAfter(() => resolvePendingApproval(requestId, choice));
 }
 
+/** The words of a card: a command, or a site the sandbox asks to reach. */
+function cardText(approval: PendingApproval, primary: boolean, t: ReturnType<typeof useTranslation>["t"]) {
+	const { site, alwaysEntry: entry } = approval;
+	if (site) {
+		return {
+			title: t("approvals.siteRequires"),
+			label: t("approvals.site"),
+			subject: site,
+			always: t(primary ? "approvals.alwaysAllowSiteKey" : "approvals.alwaysAllowSiteTitle", { site }),
+		};
+	}
+	return {
+		title: t("approvals.requires"),
+		label: t("shellTasks.command"),
+		subject: approval.command,
+		always: t(primary ? "approvals.alwaysAllowKey" : "approvals.alwaysAllowTitle", { entry }),
+	};
+}
+
 interface ApprovalCardProps {
 	approval: PendingApproval;
 	now: number;
@@ -44,12 +63,13 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 	const disabled = approval.resolving || expired;
 	const choose = (choice: ApprovalChoice) => answer(approval.requestId, choice);
 	const entry = approval.alwaysEntry;
+	const text = cardText(approval, primary, t);
 	return (
 		<Card
 			active
 			docked
 			icon="shield"
-			title={t("approvals.requires")}
+			title={text.title}
 			className="approval-card"
 			id={`approval-${approval.requestId}`}
 			data-request-id={approval.requestId}
@@ -69,11 +89,7 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 						{t("approvals.deny")}
 					</Button>
 					{entry ? (
-						<Button
-							disabled={disabled}
-							onClick={() => choose("always")}
-							title={primary ? t("approvals.alwaysAllowKey", { entry }) : t("approvals.alwaysAllowTitle", { entry })}
-						>
+						<Button disabled={disabled} onClick={() => choose("always")} title={text.always}>
 							{t("approvals.alwaysAllow")}
 						</Button>
 					) : null}
@@ -88,13 +104,7 @@ function ApprovalCard({ approval, now, primary }: ApprovalCardProps) {
 				</>
 			}
 		>
-			<CodeBlock
-				label={t("shellTasks.command")}
-				text={approval.command}
-				wrap
-				copy={false}
-				className="approval-cmd max-h-[30dvh]"
-			/>
+			<CodeBlock label={text.label} text={text.subject} wrap copy={false} className="approval-cmd max-h-[30dvh]" />
 			{approval.reason ? (
 				<Notice compact tone="warn" className="approval-reason">
 					{t("permissions.flagged", { reason: approval.reason })}

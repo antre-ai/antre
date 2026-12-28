@@ -23,6 +23,8 @@ export interface PendingApproval {
 	alwaysOptions: string[];
 	/** The entry "always allow" stores; one of `alwaysOptions`. */
 	alwaysEntry: string | null;
+	/** `host:port` when the sandbox asks to reach a site outside the list. */
+	site: string | null;
 	/** Set while a resolve RPC is in flight. */
 	resolving: boolean;
 	error: string | null;
@@ -35,6 +37,7 @@ export interface ApprovalRequestedPayload {
 	sessionKey?: string | null;
 	expiresAtMs?: number | null;
 	alwaysOptions?: string[] | null;
+	site?: string | null;
 }
 
 export interface ApprovalResolvedPayload {
@@ -50,6 +53,7 @@ interface PendingRequestView {
 	session_key?: string | null;
 	expires_at_ms?: number;
 	always_options?: string[];
+	site?: string | null;
 }
 
 export const pendingApprovals = signal<PendingApproval[]>([]);
@@ -96,6 +100,7 @@ export function handleApprovalRequested(payload: ApprovalRequestedPayload): void
 		sessionKey: payload.sessionKey ?? null,
 		expiresAtMs: Number(payload.expiresAtMs) || 0,
 		...alwaysFields(payload.alwaysOptions),
+		site: payload.site || null,
 		resolving: false,
 		error: null,
 	});
@@ -118,6 +123,7 @@ export async function refreshPendingApprovals(): Promise<void> {
 		sessionKey: r.session_key ?? null,
 		expiresAtMs: Number(r.expires_at_ms) || 0,
 		...alwaysFields(r.always_options),
+		site: r.site || null,
 		resolving: false,
 		error: null,
 	}));

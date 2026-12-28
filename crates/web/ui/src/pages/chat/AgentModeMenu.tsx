@@ -94,6 +94,13 @@ interface PanelProps {
 	network: SandboxNetwork;
 }
 
+/** The description of a level, which names the sites when the sandbox asks for them. */
+function levelHint(place: Place, network: SandboxNetwork, level: PermissionMode): string {
+	const asksForSites = place === "sandbox" && network === "trusted" && !!gon.get("sandbox")?.trusted_list;
+	if (asksForSites && level !== "plan") return t(`chat:agentMode.sandboxSiteLevels.${level}`);
+	return t(`chat:agentMode.${place}Levels.${level}`);
+}
+
 function AgentModePanel({ session, place, level, network }: PanelProps): VNode {
 	const { t: chatT } = useTranslation("chat");
 	const sandboxInfo = gon.get("sandbox");
@@ -142,7 +149,7 @@ function AgentModePanel({ session, place, level, network }: PanelProps): VNode {
 				options={LEVELS.map((value) => ({
 					value,
 					label: chatT(`agentMode.levels.${value}`),
-					hint: chatT(`agentMode.${place}Levels.${value}`),
+					hint: levelHint(place, network, value),
 				}))}
 				hint={place === "host" ? chatT("agentMode.hostResets") : undefined}
 			/>

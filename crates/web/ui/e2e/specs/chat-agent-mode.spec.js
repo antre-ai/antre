@@ -151,6 +151,35 @@ test.describe("Agent mode", () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test("with a list of trusted sites, the sandbox levels say who decides the other sites", async ({ page }) => {
+		const pageErrors = watchPageErrors(page);
+		await page.route("**/api/sandbox/available-backends", (route) =>
+			route.fulfill({
+				json: { default: "docker", backends: [{ id: "docker", kind: "local", available: true }] },
+			}),
+		);
+		await reload(page);
+		await page.evaluate(() => {
+			const gon = window.__antre_modules.gon;
+			gon.set("sandbox", { ...gon.get("sandbox"), network_proxy: true, trusted_list: true });
+		});
+		const panel = await openPanel(page);
+		await panel.getByRole("radio", { name: "Sandbox", exact: true }).click();
+		const network = panel.getByRole("radiogroup", { name: "Network", exact: true });
+		await network.getByRole("radio", { name: "Your list", exact: true }).click();
+		await expect(
+			panel.getByText("The sites of your list get through. The others follow the level below."),
+		).toBeVisible();
+		await expect(
+			panel.getByText("Asks before changing the folder of the session and before opening a site outside your list."),
+		).toBeVisible();
+		await expect(panel.getByText("Never asks. Sites outside your list stay blocked.")).toBeVisible();
+
+		await network.getByRole("radio", { name: "Open", exact: true }).click();
+		await expect(panel.getByText("Asks before changing the folder of the session.", { exact: true })).toBeVisible();
+		expect(pageErrors).toEqual([]);
+	});
+
 	test("the panel says the level of the session before the list is read", async ({ page }) => {
 		const pageErrors = watchPageErrors(page);
 		await expectRpcOk(page, "sessions.patch", { key: "main", permissionMode: "plan" });
